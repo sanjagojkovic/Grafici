@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DTI Metrička Matrica v7.0</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --nav-bg: #071020;
+  --border-dark: #1a3050;
+  --accent: #00e5cc;
+  --accent-blue: #3b82f6;
+  --text-muted: #7a9bc4;
+  --c-patient: #3b82f6; --c-volunteer: #10b981;
+  --content-bg: #f4f7fc; --card-bg: #fff; --card-border: #e2e8f0;
+  --text-dark: #1e293b; --text-gray: #64748b;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter',sans-serif;background:var(--content-bg);min-height:100vh;overflow-x:hidden;}
+
+/* ── TOPBAR (brand + layout toggle) ── */
+.topbar{
+  background:var(--nav-bg);
+  border-bottom:1px solid var(--border-dark);
+  padding:0 16px;
+  display:flex;align-items:center;justify-content:space-between;
+  height:50px;
+  box-shadow:0 2px 16px rgba(0,0,0,0.5);
+  position:sticky;top:0;z-index:200;
+}
+.brand{font-family:'Rajdhani',sans-serif;font-weight:700;font-size:0.95rem;letter-spacing:0.1em;color:var(--accent);text-transform:uppercase;white-space:nowrap;}
+.brand span{color:var(--text-muted);font-size:0.68rem;font-weight:400;margin-left:5px;}
+
+/* ── SUBBAR (Grafički / Tabelarni) ── */
+.subbar{
+  background:var(--nav-bg);
+  border-bottom:1px solid var(--border-dark);
+  padding:0 16px;
+  display:flex;align-items:center;
+  height:40px;
+  position:sticky;top:50px;z-index:199;
+  gap:4px;
+}
+
+/* shared toggle pill styles */
+.toggle-group{display:flex;gap:3px;background:#060e1c;border:1px solid var(--border-dark);border-radius:7px;padding:3px;}
+.tbtn{padding:4px 13px;border:none;border-radius:5px;cursor:pointer;font-family:'Rajdhani',sans-serif;font-weight:600;font-size:0.76rem;letter-spacing:0.06em;text-transform:uppercase;transition:all 0.18s;background:transparent;color:var(--text-muted);white-space:nowrap;display:flex;align-items:center;gap:4px;}
+.tbtn svg{width:13px;height:13px;flex-shrink:0;}
+.tbtn.active-layout{background:#1e3a5f;color:var(--accent);}
+.tbtn.active-view{background:var(--accent-blue);color:#fff;box-shadow:0 0 10px rgba(59,130,246,0.3);}
+
+/* ── MAIN ── */
+main{padding:16px 16px 48px;width:100%;max-width:100%;overflow-x:hidden;}
+
+/* layout containers — clamp width, never overflow */
+.layout-wrap{width:100%;max-width:100%;}
+.layout-wrap.desktop{max-width:min(100%,1380px);margin:0 auto;}
+.layout-wrap.mobile{max-width:min(100%,430px);margin:0 auto;}
+
+/* ── STAT CARDS ── */
+.stat-cards{display:grid;gap:12px;margin-bottom:20px;}
+.desktop .stat-cards{grid-template-columns:repeat(3,1fr);}
+.mobile  .stat-cards{grid-template-columns:1fr;}
+.stat-card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:10px;padding:16px 18px;position:relative;overflow:hidden;box-shadow:0 1px 5px rgba(0,0,0,0.05);}
+.stat-card::before{content:'';position:absolute;top:0;left:0;width:4px;height:100%;}
+.stat-card.all::before{background:var(--accent);}
+.stat-card.patients::before{background:var(--c-patient);}
+.stat-card.volunteers::before{background:var(--c-volunteer);}
+.stat-label{font-size:0.68rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-gray);margin-bottom:5px;}
+.stat-value{font-family:'Rajdhani',sans-serif;font-size:2rem;font-weight:700;line-height:1;}
+.stat-card.all .stat-value{color:#0891b2;}
+.stat-card.patients .stat-value{color:var(--c-patient);}
+.stat-card.volunteers .stat-value{color:var(--c-volunteer);}
+
+/* ── SECTION TITLE ── */
+.section-title{font-family:'Rajdhani',sans-serif;font-size:0.95rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-dark);border-left:3px solid var(--accent);padding-left:10px;margin-bottom:14px;margin-top:26px;}
+
+/* ── GROUP FILTER ── */
+.group-filter{display:flex;gap:7px;margin-bottom:16px;flex-wrap:wrap;}
+.grp-btn{padding:5px 16px;border:1px solid var(--card-border);border-radius:20px;background:var(--card-bg);color:var(--text-gray);cursor:pointer;font-family:'Inter',sans-serif;font-size:0.8rem;font-weight:500;transition:all 0.18s;}
+.grp-btn.active-all{border-color:#0891b2;background:rgba(8,145,178,0.08);color:#0891b2;}
+.grp-btn.active-patients{border-color:var(--c-patient);background:rgba(59,130,246,0.08);color:var(--c-patient);}
+.grp-btn.active-volunteers{border-color:var(--c-volunteer);background:rgba(16,185,129,0.08);color:var(--c-volunteer);}
+
+/* ── CARD ── */
+.card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:10px;padding:16px;box-shadow:0 1px 5px rgba(0,0,0,0.04);overflow:hidden;}
+.chart-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:6px;}
+.chart-title{font-family:'Rajdhani',sans-serif;font-size:1.1rem;font-weight:700;letter-spacing:0.06em;}
+.sel{background:#f8fafc;border:1px solid var(--card-border);color:var(--text-gray);border-radius:6px;padding:3px 9px;font-size:0.76rem;font-family:'Inter',sans-serif;cursor:pointer;outline:none;}
+
+/* ── GRIDS ── */
+.charts-grid-4,.desc-grid{display:grid;gap:16px;width:100%;}
+.desktop .charts-grid-4,.desktop .desc-grid{grid-template-columns:repeat(2,1fr);}
+.mobile  .charts-grid-4,.mobile  .desc-grid{grid-template-columns:1fr;}
+
+/* ── CORR ── */
+.corr-container{background:var(--card-bg);border:1px solid var(--card-border);border-radius:10px;padding:20px;box-shadow:0 1px 5px rgba(0,0,0,0.04);overflow-x:auto;}
+.corr-matrix{display:grid;grid-template-columns:65px repeat(4,1fr);gap:4px;min-width:280px;max-width:460px;margin:0 auto;}
+.corr-cell,.corr-header,.corr-row-label{height:64px;display:flex;align-items:center;justify-content:center;border-radius:7px;font-family:'Rajdhani',sans-serif;font-weight:600;font-size:0.95rem;}
+.corr-row-label{justify-content:flex-end;padding-right:8px;}
+
+/* ── TABLE ── */
+.table-wrap{background:var(--card-bg);border:1px solid var(--card-border);border-radius:10px;overflow:hidden;box-shadow:0 1px 5px rgba(0,0,0,0.04);}
+.table-head-bar{background:#1e293b;padding:11px 16px;font-family:'Rajdhani',sans-serif;font-size:0.8rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#94a3b8;}
+.scroll-x{overflow-x:auto;max-height:480px;overflow-y:auto;}
+table.dt{width:100%;border-collapse:collapse;min-width:520px;}
+table.dt thead th{background:#f8fafc;padding:8px 13px;text-align:left;font-family:'Rajdhani',sans-serif;font-size:0.76rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;border-bottom:2px solid var(--card-border);white-space:nowrap;color:var(--text-gray);position:sticky;top:0;}
+table.dt thead th.tfa{color:#ef4444;}table.dt thead th.tmd{color:#eab308;}table.dt thead th.tad{color:#f97316;}table.dt thead th.trd{color:#92400e;}
+table.dt tbody tr{border-bottom:1px solid #f1f5f9;transition:background 0.1s;}
+table.dt tbody tr:hover{background:#f8fafc;}
+table.dt td{padding:7px 13px;font-size:0.79rem;color:var(--text-dark);}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-family:'Rajdhani',sans-serif;font-size:0.7rem;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;}
+.bp{background:rgba(59,130,246,0.1);color:var(--c-patient);border:1px solid rgba(59,130,246,0.25);}
+.bv{background:rgba(16,185,129,0.1);color:var(--c-volunteer);border:1px solid rgba(16,185,129,0.25);}
+.fa-v{color:#ef4444;}.md-v{color:#ca8a04;}.ad-v{color:#f97316;}.rd-v{color:#92400e;}
+
+/* ── BOXPLOT / VIOLIN SVG ── */
+.bxv-wrap{width:100%;overflow-x:auto;}
+.bxv-svg{display:block;}
+
+/* ── VIEW PANELS ── */
+.view-panel{display:none;}
+.view-panel.active{display:block;}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR: brand + desktop/mobile toggle -->
+<div class="topbar">
+  <div class="brand">DTI Metrička Matrica <span>v7.0</span></div>
+  <div class="toggle-group">
+    <button class="tbtn active-layout" id="btn-desktop" onclick="setLayout('desktop')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Desktop
+    </button>
+    <button class="tbtn" id="btn-mobile" onclick="setLayout('mobile')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="18" r="1" fill="currentColor"/></svg>Mobile
+    </button>
+  </div>
+</div>
+
+<!-- SUB BAR: Grafički / Tabelarni -->
+<div class="subbar">
+  <div class="toggle-group">
+    <button class="tbtn active-view" onclick="switchView('graphic',this)">Grafički prikaz</button>
+    <button class="tbtn" onclick="switchView('table',this)">Tabelarni prikaz</button>
+  </div>
+</div>
+
+<main>
+<div class="layout-wrap desktop" id="lw">
+
+<!-- STAT CARDS -->
+<div class="stat-cards">
+  <div class="stat-card all"><div class="stat-label">Ukupan broj ispitanika</div><div class="stat-value">55</div></div>
+  <div class="stat-card patients"><div class="stat-label">Broj pacijenata</div><div class="stat-value">44</div></div>
+  <div class="stat-card volunteers"><div class="stat-label">Broj volontera</div><div class="stat-value">11</div></div>
+</div>
+
+<!-- ═══════════ GRAPHIC VIEW ═══════════ -->
+<div class="view-panel active" id="view-graphic">
+
+  <div class="group-filter">
+    <button class="grp-btn active-all" onclick="setGroup('all',this)">Svi ispitanici</button>
+    <button class="grp-btn" onclick="setGroup('patients',this)">Pacijenti</button>
+    <button class="grp-btn" onclick="setGroup('volunteers',this)">Volonteri</button>
+  </div>
+
+  <div class="section-title">Pojedinačni prikaz DTI parametara</div>
+  <div class="charts-grid-4">
+    <div class="card">
+      <div class="chart-header">
+        <span class="chart-title" style="color:#ef4444">FA</span>
+        <select class="sel" id="sel-FA" onchange="updateIndiv('FA',this.value)">
+          <option value="scatter">Scatter</option><option value="bar">Bar</option>
+          <option value="line">Line</option><option value="area">Area</option><option value="bubble">Bubble</option>
+        </select>
+      </div>
+      <div style="position:relative;height:210px"><canvas id="c-FA"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="chart-header">
+        <span class="chart-title" style="color:#eab308">MD</span>
+        <select class="sel" id="sel-MD" onchange="updateIndiv('MD',this.value)">
+          <option value="scatter">Scatter</option><option value="bar">Bar</option>
+          <option value="line">Line</option><option value="area">Area</option><option value="bubble">Bubble</option>
+        </select>
+      </div>
+      <div style="position:relative;height:210px"><canvas id="c-MD"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="chart-header">
+        <span class="chart-title" style="color:#f97316">AD</span>
+        <select class="sel" id="sel-AD" onchange="updateIndiv('AD',this.value)">
+          <option value="scatter">Scatter</option><option value="bar">Bar</option>
+          <option value="line">Line</option><option value="area">Area</option><option value="bubble">Bubble</option>
+        </select>
+      </div>
+      <div style="position:relative;height:210px"><canvas id="c-AD"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="chart-header">
+        <span class="chart-title" style="color:#92400e">RD</span>
+        <select class="sel" id="sel-RD" onchange="updateIndiv('RD',this.value)">
+          <option value="scatter">Scatter</option><option value="bar">Bar</option>
+          <option value="line">Line</option><option value="area">Area</option><option value="bubble">Bubble</option>
+        </select>
+      </div>
+      <div style="position:relative;height:210px"><canvas id="c-RD"></canvas></div>
+    </div>
+  </div>
+
+  <!-- PROPORTION -->
+  <div class="section-title">Procentualni udio ispitanika</div>
+  <div class="card" style="max-width:480px;margin:0 auto;">
+    <div class="chart-header">
+      <span style="font-family:Rajdhani;font-weight:700;font-size:0.95rem;color:var(--text-gray);text-transform:uppercase;letter-spacing:0.07em">Prikaz udjela</span>
+      <select class="sel" id="prop-sel" onchange="buildPropChart(this.value)">
+        <option value="doughnut">Doughnut</option><option value="pie">Pie</option><option value="polarArea">Polar Area</option>
+      </select>
+    </div>
+    <div style="position:relative;height:280px"><canvas id="c-prop"></canvas></div>
+  </div>
+
+  <!-- DESC STATS -->
+  <div class="section-title">Deskriptivna statistika</div>
+  <div class="desc-grid">
+    <div class="card">
+      <div class="chart-header">
+        <span style="font-family:Rajdhani;font-size:0.9rem;font-weight:700;color:var(--text-dark);text-transform:uppercase;letter-spacing:0.07em">Srednje vrijednosti</span>
+        <select class="sel" id="sel-mean" onchange="buildMeanChart(this.value)">
+          <option value="bar">Bar</option><option value="horizontalBar">Horizontal Bar</option>
+          <option value="line">Line</option><option value="radar">Radar</option>
+          <option value="polarArea">Polar Area</option><option value="doughnut">Doughnut</option>
+          <option value="pie">Pie</option><option value="bubble">Bubble</option>
+          <option value="scatter">Scatter</option><option value="area">Area</option>
+        </select>
+      </div>
+      <div style="position:relative;height:210px"><canvas id="c-mean"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="chart-header">
+        <span style="font-family:Rajdhani;font-size:0.9rem;font-weight:700;color:var(--text-dark);text-transform:uppercase;letter-spacing:0.07em">Standardna devijacija</span>
+        <select class="sel" id="sel-std" onchange="buildStdChart(this.value)">
+          <option value="bar">Bar</option><option value="horizontalBar">Horizontal Bar</option>
+          <option value="line">Line</option><option value="radar">Radar</option>
+          <option value="polarArea">Polar Area</option><option value="doughnut">Doughnut</option>
+          <option value="pie">Pie</option><option value="bubble">Bubble</option>
+          <option value="scatter">Scatter</option><option value="area">Area</option>
+        </select>
+      </div>
+      <div style="position:relative;height:210px"><canvas id="c-std"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="chart-header">
+        <span style="font-family:Rajdhani;font-size:0.9rem;font-weight:700;color:var(--text-dark);text-transform:uppercase;letter-spacing:0.07em">Min / Max raspon</span>
+        <select class="sel" id="sel-minmax" onchange="buildMinMaxChart(this.value)">
+          <option value="bar">Grouped Bar</option><option value="horizontalBar">Horizontal Bar</option>
+          <option value="line">Line</option><option value="radar">Radar (grouped)</option>
+        </select>
+      </div>
+      <div style="position:relative;height:210px"><canvas id="c-minmax"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="chart-header">
+        <span style="font-family:Rajdhani;font-size:0.9rem;font-weight:700;color:var(--text-dark);text-transform:uppercase;letter-spacing:0.07em">Histogram distribucije</span>
+        <select class="sel" id="hist-metric-sel" onchange="buildHistogram(this.value)">
+          <option value="FA">FA</option><option value="MD">MD (×100)</option>
+          <option value="AD">AD (×100)</option><option value="RD">RD (×100)</option>
+        </select>
+      </div>
+      <div style="position:relative;height:210px"><canvas id="c-hist"></canvas></div>
+    </div>
+  </div>
+
+  <!-- BOXPLOT -->
+  <div class="section-title">Boxplot — distribucija po parametrima</div>
+  <div class="card">
+    <div class="chart-header">
+      <span style="font-family:Rajdhani;font-size:0.9rem;font-weight:700;color:var(--text-dark);text-transform:uppercase;letter-spacing:0.07em">Pacijenti vs Volonteri</span>
+      <select class="sel" id="sel-boxmetric" onchange="buildBoxplot(this.value)">
+        <option value="FA">FA</option><option value="MD">MD (×100)</option>
+        <option value="AD">AD (×100)</option><option value="RD">RD (×100)</option>
+      </select>
+    </div>
+    <div class="bxv-wrap"><svg id="svg-boxplot" class="bxv-svg"></svg></div>
+  </div>
+
+  <!-- VIOLIN -->
+  <div class="section-title">Violin plot — gustina raspodjele</div>
+  <div class="card">
+    <div class="chart-header">
+      <span style="font-family:Rajdhani;font-size:0.9rem;font-weight:700;color:var(--text-dark);text-transform:uppercase;letter-spacing:0.07em">Pacijenti vs Volonteri</span>
+      <select class="sel" id="sel-violinmetric" onchange="buildViolin(this.value)">
+        <option value="FA">FA</option><option value="MD">MD (×100)</option>
+        <option value="AD">AD (×100)</option><option value="RD">RD (×100)</option>
+      </select>
+    </div>
+    <div class="bxv-wrap"><svg id="svg-violin" class="bxv-svg"></svg></div>
+  </div>
+
+  <!-- CORRELATION -->
+  <div class="section-title">Korelaciona matrica</div>
+  <div class="corr-container"><div id="corr-container"></div></div>
+
+</div><!-- end graphic -->
+
+<!-- ═══════════ TABLE VIEW ═══════════ -->
+<div class="view-panel" id="view-table">
+  <div class="section-title" style="margin-top:8px">Vrijednosti DTI parametara</div>
+  <div class="table-wrap" style="margin-bottom:24px;">
+    <div class="table-head-bar">Vrijednosti DTI parametara</div>
+    <div class="scroll-x">
+      <table class="dt">
+        <thead><tr>
+          <th>Ispitanici</th><th>Grupa</th>
+          <th class="tfa">FA</th><th class="tmd">MD</th><th class="tad">AD</th><th class="trd">RD</th>
+        </tr></thead>
+        <tbody id="main-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="section-title">Deskriptivni statistički parametri</div>
+  <div class="table-wrap">
+    <div class="table-head-bar">Deskriptivni statistički parametri</div>
+    <div class="scroll-x">
+      <table class="dt">
+        <thead><tr>
+          <th>Metrika</th><th>Srednja vrednost</th><th>Std. devijacija</th>
+          <th>Medijana</th><th>Min</th><th>Max</th>
+        </tr></thead>
+        <tbody id="stats-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+</div><!-- layout-wrap -->
+</main>
+
+<script>
+// =================== DATA ===================
+const DATA=[{"Subject":"Patient01","Group":"Patients","FA":0.180948257,"MD":0.000591482,"AD":0.000709802,"RD":0.000532405},{"Subject":"Patient02","Group":"Patients","FA":0.163735077,"MD":0.000721857,"AD":0.000853662,"RD":0.000656602},{"Subject":"Patient03","Group":"Patients","FA":0.150450781,"MD":0.000699759,"AD":0.000803961,"RD":0.00064803},{"Subject":"Patient05","Group":"Patients","FA":0.154149041,"MD":0.000681517,"AD":0.000794488,"RD":0.000625932},{"Subject":"Patient06","Group":"Patients","FA":0.149374291,"MD":0.000634532,"AD":0.000733198,"RD":0.000585665},{"Subject":"Patient08","Group":"Patients","FA":0.167678475,"MD":0.00058827,"AD":0.000693942,"RD":0.000535736},{"Subject":"Patient09","Group":"Patients","FA":0.159586236,"MD":0.000614207,"AD":0.000715814,"RD":0.000563833},{"Subject":"Patient10","Group":"Patients","FA":0.174398035,"MD":0.000572864,"AD":0.000680049,"RD":0.000519854},{"Subject":"Patient11","Group":"Patients","FA":0.158033296,"MD":0.000594131,"AD":0.00069315,"RD":0.000544985},{"Subject":"Patient12","Group":"Patients","FA":0.152314678,"MD":0.000620471,"AD":0.000720406,"RD":0.000570867},{"Subject":"Patient13","Group":"Patients","FA":0.165987283,"MD":0.00061779,"AD":0.000721886,"RD":0.000566389},{"Subject":"Patient14","Group":"Patients","FA":0.178064391,"MD":0.000587885,"AD":0.000695163,"RD":0.000534838},{"Subject":"Patient15","Group":"Patients","FA":0.154859111,"MD":0.000685313,"AD":0.000792593,"RD":0.000632803},{"Subject":"Patient16","Group":"Patients","FA":0.148028344,"MD":0.000643576,"AD":0.000743064,"RD":0.000594708},{"Subject":"Patient17","Group":"Patients","FA":0.159825772,"MD":0.000647685,"AD":0.000753549,"RD":0.000595169},{"Subject":"Patient18","Group":"Patients","FA":0.153339997,"MD":0.000650312,"AD":0.00075775,"RD":0.000597048},{"Subject":"Patient19","Group":"Patients","FA":0.169188157,"MD":0.000662423,"AD":0.000770315,"RD":0.000609679},{"Subject":"Patient20","Group":"Patients","FA":0.155939579,"MD":0.000698958,"AD":0.000803154,"RD":0.000647615},{"Subject":"Patient21","Group":"Patients","FA":0.144279808,"MD":0.000667053,"AD":0.000764902,"RD":0.000618824},{"Subject":"Patient22","Group":"Patients","FA":0.153986663,"MD":0.000648937,"AD":0.000754942,"RD":0.000596746},{"Subject":"Patient23","Group":"Patients","FA":0.16656822,"MD":0.000692682,"AD":0.000803565,"RD":0.000638288},{"Subject":"Patient24","Group":"Patients","FA":0.163456067,"MD":0.000626627,"AD":0.000735309,"RD":0.000572579},{"Subject":"Patient25","Group":"Patients","FA":0.164603218,"MD":0.000664577,"AD":0.000775164,"RD":0.000609856},{"Subject":"Patient26","Group":"Patients","FA":0.168447077,"MD":0.000577323,"AD":0.000680563,"RD":0.000526045},{"Subject":"Patient28","Group":"Patients","FA":0.155790493,"MD":0.000655217,"AD":0.000764126,"RD":0.000601089},{"Subject":"Patient29","Group":"Patients","FA":0.153542742,"MD":0.000648199,"AD":0.000754964,"RD":0.000595102},{"Subject":"Patient30","Group":"Patients","FA":0.155861303,"MD":0.000667643,"AD":0.000773179,"RD":0.000615199},{"Subject":"Patient31","Group":"Patients","FA":0.185394734,"MD":0.000634627,"AD":0.000746666,"RD":0.000579556},{"Subject":"Patient32","Group":"Patients","FA":0.162425891,"MD":0.000640232,"AD":0.000746239,"RD":0.000587745},{"Subject":"Patient33","Group":"Patients","FA":0.166660637,"MD":0.000597136,"AD":0.000702317,"RD":0.000544817},{"Subject":"Patient34","Group":"Patients","FA":0.162533402,"MD":0.000638053,"AD":0.000744768,"RD":0.000585191},{"Subject":"Patient35","Group":"Patients","FA":0.158418506,"MD":0.000674114,"AD":0.000782312,"RD":0.000620552},{"Subject":"Patient36","Group":"Patients","FA":0.161156148,"MD":0.000663088,"AD":0.000774025,"RD":0.000607882},{"Subject":"Patient37","Group":"Patients","FA":0.175357819,"MD":0.000620867,"AD":0.000733496,"RD":0.000565197},{"Subject":"Patient38","Group":"Patients","FA":0.167152405,"MD":0.000593156,"AD":0.00069695,"RD":0.000541705},{"Subject":"Patient39","Group":"Patients","FA":0.155008137,"MD":0.000681293,"AD":0.000787992,"RD":0.000628764},{"Subject":"Patient40","Group":"Patients","FA":0.16830273,"MD":0.000595902,"AD":0.000703275,"RD":0.00054271},{"Subject":"Patient41","Group":"Patients","FA":0.16957064,"MD":0.00057356,"AD":0.000682166,"RD":0.00051986},{"Subject":"Patient42","Group":"Patients","FA":0.177720875,"MD":0.000614352,"AD":0.000723692,"RD":0.000560262},{"Subject":"Patient43","Group":"Patients","FA":0.157371536,"MD":0.000719087,"AD":0.000829493,"RD":0.00066453},{"Subject":"Patient44","Group":"Patients","FA":0.166327983,"MD":0.000636793,"AD":0.000746523,"RD":0.000582387},{"Subject":"Patient45","Group":"Patients","FA":0.164126232,"MD":0.000658145,"AD":0.000765555,"RD":0.000604897},{"Subject":"Patient46","Group":"Patients","FA":0.176332384,"MD":0.000541166,"AD":0.000650848,"RD":0.000486564},{"Subject":"Patient47","Group":"Patients","FA":0.16229707,"MD":0.000657027,"AD":0.000761285,"RD":0.000605296},{"Subject":"Volunteer02","Group":"Volunteers","FA":0.164051801,"MD":0.00068849,"AD":0.00080906,"RD":0.000628954},{"Subject":"Volunteer03","Group":"Volunteers","FA":0.167730346,"MD":0.000590998,"AD":0.00069878,"RD":0.000537687},{"Subject":"Volunteer04","Group":"Volunteers","FA":0.178521514,"MD":0.000559037,"AD":0.000662874,"RD":0.000507546},{"Subject":"Volunteer05","Group":"Volunteers","FA":0.167709813,"MD":0.000654524,"AD":0.000767875,"RD":0.000598702},{"Subject":"Volunteer07","Group":"Volunteers","FA":0.174300045,"MD":0.000609416,"AD":0.000719683,"RD":0.000554778},{"Subject":"Volunteer08","Group":"Volunteers","FA":0.174410596,"MD":0.000591691,"AD":0.000702941,"RD":0.000536537},{"Subject":"Volunteer09","Group":"Volunteers","FA":0.155298278,"MD":0.000725519,"AD":0.000836653,"RD":0.000670925},{"Subject":"Volunteer10","Group":"Volunteers","FA":0.152242541,"MD":0.00066825,"AD":0.000771358,"RD":0.000617386},{"Subject":"Volunteer11","Group":"Volunteers","FA":0.162298694,"MD":0.00064184,"AD":0.000748261,"RD":0.000589535},{"Subject":"Volunteer12","Group":"Volunteers","FA":0.166744947,"MD":0.000634023,"AD":0.000741396,"RD":0.000580839},{"Subject":"Volunteer13","Group":"Volunteers","FA":0.149063066,"MD":0.000750623,"AD":0.000858884,"RD":0.000697002}];
+
+const METRICS=['FA','MD','AD','RD'];
+const SCALE={FA:1,MD:100,AD:100,RD:100};
+const MCOLORS={FA:['#ef4444','#2563eb'],MD:['#eab308','#16a34a'],AD:['#f97316','#7c3aed'],RD:['#92400e','#db2777']};
+const MACENT={FA:'#ef4444',MD:'#eab308',AD:'#f97316',RD:'#92400e'};
+const descCols=[MACENT.FA,MACENT.MD,MACENT.AD,MACENT.RD];
+const CI={};
+let currentGroup='all';
+
+function rgba(hex,a){const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);return `rgba(${r},${g},${b},${a})`;}
+function kill(id){if(CI[id]){CI[id].destroy();delete CI[id];}}
+function filtered(){if(currentGroup==='all')return DATA;if(currentGroup==='patients')return DATA.filter(d=>d.Group==='Patients');return DATA.filter(d=>d.Group==='Volunteers');}
+function calcStats(arr,m){const v=arr.map(d=>d[m]).sort((a,b)=>a-b),n=v.length;const mean=v.reduce((s,x)=>s+x,0)/n;const std=Math.sqrt(v.reduce((s,x)=>s+(x-mean)**2,0)/n);const median=n%2===0?(v[n/2-1]+v[n/2])/2:v[Math.floor(n/2)];const q1=v[Math.floor(n*0.25)];const q3=v[Math.floor(n*0.75)];return{mean,std,median,min:v[0],max:v[n-1],q1,q3,vals:v};}
+function corr(xs,ys){const n=xs.length,mx=xs.reduce((s,v)=>s+v,0)/n,my=ys.reduce((s,v)=>s+v,0)/n;const num=xs.reduce((s,v,i)=>s+(v-mx)*(ys[i]-my),0);const den=Math.sqrt(xs.reduce((s,v)=>s+(v-mx)**2,0)*ys.reduce((s,v)=>s+(v-my)**2,0));return den===0?0:num/den;}
+
+const gX={color:'rgba(200,210,230,0.35)'};
+const gTick={color:'#64748b',font:{size:9,family:'Inter'}};
+const tooltip={backgroundColor:'#1e293b',borderColor:'#334155',borderWidth:1,titleColor:'#e2e8f0',bodyColor:'#94a3b8'};
+
+// ── LAYOUT / VIEW ──────────────────────────────────────────
+function setLayout(mode){
+  const lw=document.getElementById('lw');
+  lw.className='layout-wrap '+mode;
+  document.getElementById('btn-desktop').classList.toggle('active-layout',mode==='desktop');
+  document.getElementById('btn-mobile').classList.toggle('active-layout',mode==='mobile');
+  setTimeout(()=>{Object.values(CI).forEach(c=>{try{c.resize();}catch(e){}});buildBoxplot(document.getElementById('sel-boxmetric').value);buildViolin(document.getElementById('sel-violinmetric').value);},300);
+}
+function switchView(view,btn){
+  document.querySelectorAll('.subbar .tbtn').forEach(b=>b.classList.remove('active-view'));
+  btn.classList.add('active-view');
+  document.querySelectorAll('.view-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('view-'+view).classList.add('active');
+}
+function setGroup(g,btn){
+  currentGroup=g;
+  document.querySelectorAll('.grp-btn').forEach(b=>{b.className='grp-btn';});
+  btn.className='grp-btn active-'+g;
+  METRICS.forEach(m=>buildIndiv(m,document.getElementById('sel-'+m).value));
+  buildMeanChart(document.getElementById('sel-mean').value);
+  buildStdChart(document.getElementById('sel-std').value);
+  buildMinMaxChart(document.getElementById('sel-minmax').value);
+  buildHistogram(document.getElementById('hist-metric-sel').value);
+  buildBoxplot(document.getElementById('sel-boxmetric').value);
+  buildViolin(document.getElementById('sel-violinmetric').value);
+}
+
+// ── INDIVIDUAL CHARTS ──────────────────────────────────────
+function buildIndiv(metric,type){
+  const id='c-'+metric;kill(id);
+  const data=filtered();
+  const [pCol,vCol]=MCOLORS[metric];
+  const sc=SCALE[metric];
+  const labels=data.map(d=>d.Subject);
+  const vals=data.map(d=>d[metric]*sc);
+  const ptBg=data.map(d=>d.Group==='Patients'?rgba(pCol,0.8):rgba(vCol,0.8));
+  const ptBd=data.map(d=>d.Group==='Patients'?pCol:vCol);
+  const ctx=document.getElementById(id).getContext('2d');
+  const yFmt=v=>sc===1?v.toFixed(3):v.toFixed(4);
+  const xAxisCfg={grid:gX,ticks:{...gTick,font:{size:6.5},maxRotation:90,minRotation:60,autoSkip:false}};
+  const yAxisCfg={grid:gX,ticks:{...gTick,callback:yFmt}};
+  const baseOpts={responsive:true,maintainAspectRatio:false,animation:{duration:280},
+    plugins:{legend:{display:true,labels:{color:'#64748b',font:{size:8,family:'Inter'},boxWidth:8,padding:6}},tooltip},
+    scales:{x:xAxisCfg,y:yAxisCfg}};
+
+  if(type==='scatter'||type==='bubble'){
+    const isBub=type==='bubble';
+    const mkPts=(arr)=>arr.map(d=>{const i=labels.indexOf(d.Subject);return isBub?{x:i,y:d[metric]*sc,r:4}:{x:i,y:d[metric]*sc};});
+    const pData=data.filter(d=>d.Group==='Patients');
+    const vData=data.filter(d=>d.Group==='Volunteers');
+    const xLin={type:'linear',min:-0.5,max:data.length-0.5,grid:gX,
+      ticks:{...gTick,font:{size:6.5},maxRotation:90,minRotation:60,autoSkip:false,stepSize:1,
+        callback:(v)=>{const i=Math.round(v);return(i>=0&&i<labels.length)?labels[i]:''}}};
+    CI[id]=new Chart(ctx,{type:isBub?'bubble':'scatter',
+      data:{datasets:[
+        {label:'Pacijenti',data:mkPts(pData),backgroundColor:rgba(pCol,0.8),borderColor:pCol,pointRadius:3,pointHoverRadius:5},
+        {label:'Volonteri',data:mkPts(vData),backgroundColor:rgba(vCol,0.8),borderColor:vCol,pointRadius:3,pointHoverRadius:5}
+      ]},options:{...baseOpts,scales:{x:xLin,y:yAxisCfg}}});return;
+  }
+  const pVals=labels.map(l=>{const d=data.find(x=>x.Subject===l&&x.Group==='Patients');return d?d[metric]*sc:null;});
+  const vVals=labels.map(l=>{const d=data.find(x=>x.Subject===l&&x.Group==='Volunteers');return d?d[metric]*sc:null;});
+  if(type==='area'||type==='line'){
+    CI[id]=new Chart(ctx,{type:'line',data:{labels,datasets:[
+      {label:'Pacijenti',data:pVals,borderColor:pCol,backgroundColor:rgba(pCol,type==='area'?0.12:0.01),fill:type==='area',tension:0.3,spanGaps:false,pointRadius:2,pointBackgroundColor:pCol},
+      {label:'Volonteri',data:vVals,borderColor:vCol,backgroundColor:rgba(vCol,type==='area'?0.12:0.01),fill:type==='area',tension:0.3,spanGaps:false,pointRadius:2,pointBackgroundColor:vCol}
+    ]},options:baseOpts});return;
+  }
+  // bar
+  CI[id]=new Chart(ctx,{type:'bar',data:{labels,datasets:[{label:metric,data:vals,backgroundColor:ptBg,borderColor:ptBd,borderWidth:1,borderRadius:2,barPercentage:0.45,categoryPercentage:0.55}]},
+    options:{...baseOpts,plugins:{...baseOpts.plugins,legend:{display:false}}}});
+}
+function updateIndiv(m,t){buildIndiv(m,t);}
+
+// ── PROPORTION ─────────────────────────────────────────────
+function buildPropChart(type){
+  kill('c-prop');
+  const ctx=document.getElementById('c-prop').getContext('2d');
+  const labels=['Pacijenti','Volonteri'];
+  const values=[44,11];
+  const colors=[rgba('#3b82f6',0.8),rgba('#10b981',0.8)];
+  const borders=['#3b82f6','#10b981'];
+  const pct=['80.0%','20.0%'];
+  const cutoutVal=type==='doughnut'?'52%':undefined;
+
+  const pctPlugin={id:'pctLbl',afterDraw(chart){
+    const{ctx:c}=chart;
+    chart.getDatasetMeta(0).data.forEach((arc,i)=>{
+      const pos=arc.tooltipPosition();
+      c.save();c.fillStyle='#fff';
+      c.font='bold 14px Rajdhani,sans-serif';
+      c.textAlign='center';c.textBaseline='middle';
+      c.fillText(pct[i],pos.x,pos.y);c.restore();
+    });
+  }};
+
+  if(type==='polarArea'){
+    CI['c-prop']=new Chart(ctx,{type:'polarArea',
+      data:{labels,datasets:[{data:values,backgroundColor:colors,borderColor:borders,borderWidth:2}]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:true,position:'bottom',labels:{color:'#64748b',font:{size:11}}},tooltip},
+        scales:{r:{grid:{color:'rgba(200,210,230,0.4)'},ticks:{color:'#64748b',backdropColor:'transparent',font:{size:9}}}}},
+      plugins:[pctPlugin]});
+  } else {
+    CI['c-prop']=new Chart(ctx,{type,
+      data:{labels,datasets:[{data:values,backgroundColor:colors,borderColor:borders,borderWidth:2}]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:cutoutVal,
+        plugins:{legend:{display:false},tooltip:{...tooltip,callbacks:{label:c=>` ${c.label}: ${c.raw} (${((c.raw/55)*100).toFixed(1)}%)`}}}},
+      plugins:[pctPlugin]});
+  }
+}
+
+// ── DESC STAT CHARTS ───────────────────────────────────────
+function scaledLabel(m){return m+(SCALE[m]===100?' (×100)':'');}
+const yFmt4=v=>v.toFixed(4);
+
+function makeSimpleChart(cid,vals,type,labels){
+  const ctx=document.getElementById(cid).getContext('2d');
+  const ds=[{label:'Vrijednost',data:vals,backgroundColor:descCols.map(c=>rgba(c,0.72)),borderColor:descCols,borderWidth:1.5,borderRadius:4,tension:0.35,fill:type==='area',pointBackgroundColor:descCols,pointRadius:5}];
+  if(type==='horizontalBar')return new Chart(ctx,{type:'bar',data:{labels,datasets:ds},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip},scales:{x:{grid:gX,ticks:{...gTick,callback:yFmt4}},y:{grid:gX,ticks:gTick}}}});
+  if(type==='radar')return new Chart(ctx,{type:'radar',data:{labels,datasets:[{label:'',data:vals,borderColor:MACENT.FA,backgroundColor:rgba(MACENT.FA,0.1),pointBackgroundColor:descCols,borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip},scales:{r:{grid:{color:'rgba(200,210,230,0.4)'},ticks:{color:'#64748b',backdropColor:'transparent',font:{size:8},callback:yFmt4},pointLabels:{color:'#475569',font:{size:10,family:'Rajdhani',weight:'700'}}}}}});
+  if(type==='polarArea')return new Chart(ctx,{type:'polarArea',data:{labels,datasets:[{data:vals,backgroundColor:descCols.map(c=>rgba(c,0.65)),borderColor:descCols,borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#64748b',font:{size:10}}},tooltip},scales:{r:{grid:{color:'rgba(200,210,230,0.4)'},ticks:{color:'#64748b',backdropColor:'transparent',font:{size:8},callback:yFmt4}}}}});
+  if(type==='doughnut'||type==='pie')return new Chart(ctx,{type,data:{labels,datasets:[{data:vals,backgroundColor:descCols.map(c=>rgba(c,0.75)),borderColor:descCols,borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,cutout:type==='doughnut'?'50%':undefined,plugins:{legend:{labels:{color:'#64748b',font:{size:10}}},tooltip}}});
+  if(type==='bubble')return new Chart(ctx,{type:'bubble',data:{datasets:[{data:vals.map((v,i)=>({x:i,y:v,r:8})),backgroundColor:descCols.map(c=>rgba(c,0.7)),borderColor:descCols,borderWidth:1.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip},scales:{x:{grid:gX,type:'linear',min:-0.5,max:3.5,ticks:{...gTick,stepSize:1,callback:(_,i)=>labels[i]||''}},y:{grid:gX,ticks:{...gTick,callback:yFmt4}}}}});
+  if(type==='scatter')return new Chart(ctx,{type:'scatter',data:{datasets:[{data:vals.map((v,i)=>({x:i,y:v})),backgroundColor:descCols.map(c=>rgba(c,0.85)),pointRadius:7}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip},scales:{x:{grid:gX,type:'linear',min:-0.5,max:3.5,ticks:{...gTick,stepSize:1,callback:(v)=>{const i=Math.round(v);return labels[i]||''}}},y:{grid:gX,ticks:{...gTick,callback:yFmt4}}}}});
+  if(type==='area')return new Chart(ctx,{type:'line',data:{labels,datasets:[{label:'',data:vals,borderColor:MACENT.FA,backgroundColor:rgba(MACENT.FA,0.15),fill:true,tension:0.4,pointBackgroundColor:descCols,pointRadius:5,borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip},scales:{x:{grid:gX,ticks:gTick},y:{grid:gX,ticks:{...gTick,callback:yFmt4}}}}});
+  if(type==='bar')return new Chart(ctx,{type:'bar',data:{labels,datasets:[{label:'Vrijednost',data:vals,backgroundColor:descCols.map(c=>rgba(c,0.72)),borderColor:descCols,borderWidth:1.5,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip},scales:{x:{grid:gX,ticks:gTick},y:{grid:gX,ticks:{...gTick,callback:yFmt4}}}}});
+  return new Chart(ctx,{type:'line',data:{labels,datasets:ds},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip},scales:{x:{grid:gX,ticks:gTick},y:{grid:gX,ticks:{...gTick,callback:yFmt4}}}}});
+}
+
+function buildMeanChart(t){kill('c-mean');const d=filtered(),labels=METRICS.map(scaledLabel),vals=METRICS.map(m=>calcStats(d,m).mean*SCALE[m]);CI['c-mean']=makeSimpleChart('c-mean',vals,t,labels);}
+function buildStdChart(t){kill('c-std');const d=filtered(),labels=METRICS.map(scaledLabel),vals=METRICS.map(m=>calcStats(d,m).std*SCALE[m]);CI['c-std']=makeSimpleChart('c-std',vals,t,labels);}
+
+function buildMinMaxChart(type){
+  kill('c-minmax');
+  const d=filtered();
+  const labels=METRICS.map(scaledLabel);
+  const mins=METRICS.map(m=>calcStats(d,m).min*SCALE[m]);
+  const maxs=METRICS.map(m=>calcStats(d,m).max*SCALE[m]);
+  const ctx=document.getElementById('c-minmax').getContext('2d');
+  const ds=[
+    {label:'Min',data:mins,backgroundColor:descCols.map(c=>rgba(c,0.3)),borderColor:descCols,borderWidth:1.5,borderRadius:4,tension:0.3,fill:false,pointBackgroundColor:descCols,pointRadius:4},
+    {label:'Max',data:maxs,backgroundColor:descCols.map(c=>rgba(c,0.8)),borderColor:descCols,borderWidth:1.5,borderRadius:4,tension:0.3,fill:false,pointBackgroundColor:descCols,pointRadius:4}
+  ];
+  if(type==='radar'){
+    CI['c-minmax']=new Chart(ctx,{type:'radar',data:{labels,datasets:ds},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#64748b',font:{size:9}}},tooltip},scales:{r:{grid:{color:'rgba(200,210,230,0.4)'},ticks:{color:'#64748b',backdropColor:'transparent',font:{size:8},callback:yFmt4},pointLabels:{color:'#475569',font:{size:10,family:'Rajdhani',weight:'700'}}}}}});
+  } else if(type==='horizontalBar'){
+    CI['c-minmax']=new Chart(ctx,{type:'bar',data:{labels,datasets:ds},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#64748b',font:{size:9}}},tooltip},scales:{x:{grid:gX,ticks:{...gTick,callback:yFmt4}},y:{grid:gX,ticks:gTick}}}});
+  } else {
+    CI['c-minmax']=new Chart(ctx,{type:type==='line'?'line':'bar',data:{labels,datasets:ds},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#64748b',font:{size:9}}},tooltip},scales:{x:{grid:gX,ticks:gTick},y:{grid:gX,ticks:{...gTick,callback:yFmt4}}}}});
+  }
+}
+
+// ── HISTOGRAM ──────────────────────────────────────────────
+function buildHistogram(metric){
+  kill('c-hist');
+  const sc=SCALE[metric];
+  const [pCol,vCol]=MCOLORS[metric];
+  const allP=DATA.filter(d=>d.Group==='Patients').map(d=>d[metric]*sc);
+  const allV=DATA.filter(d=>d.Group==='Volunteers').map(d=>d[metric]*sc);
+  const all=[...allP,...allV].sort((a,b)=>a-b);
+  const mn=all[0],mx=all[all.length-1],bins=10,step=(mx-mn)/bins;
+  const mids=Array.from({length:bins},(_,i)=>((mn+i*step+mn+(i+1)*step)/2).toFixed(4));
+  function cnt(v,i){const lo=mn+i*step,hi=mn+(i+1)*step;return v.filter(x=>i===bins-1?(x>=lo&&x<=hi):(x>=lo&&x<hi)).length;}
+  const pC=Array.from({length:bins},(_,i)=>cnt(allP,i));
+  const vC=Array.from({length:bins},(_,i)=>cnt(allV,i));
+  CI['c-hist']=new Chart(document.getElementById('c-hist').getContext('2d'),{
+    type:'bar',data:{labels:mids,datasets:[
+      {label:'Pacijenti',data:pC,backgroundColor:rgba(pCol,0.7),borderColor:pCol,borderWidth:1,borderRadius:2,barPercentage:0.95,categoryPercentage:0.9},
+      {label:'Volonteri',data:vC,backgroundColor:rgba(vCol,0.7),borderColor:vCol,borderWidth:1,borderRadius:2,barPercentage:0.95,categoryPercentage:0.9}
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#64748b',font:{size:9}}},tooltip:{...tooltip,callbacks:{title:([c])=>`Srednja: ${c.label}`}}},scales:{x:{grid:gX,ticks:{...gTick,maxRotation:45,font:{size:8}}},y:{grid:gX,ticks:{...gTick,stepSize:1}}}}
+  });
+}
+
+// ── BOXPLOT (SVG) ──────────────────────────────────────────
+function buildBoxplot(metric){
+  const sc=SCALE[metric];
+  const [pCol,vCol]=MCOLORS[metric];
+  const pVals=filtered().filter(d=>d.Group==='Patients').map(d=>d[metric]*sc).sort((a,b)=>a-b);
+  const vVals=filtered().filter(d=>d.Group==='Volunteers').map(d=>d[metric]*sc).sort((a,b)=>a-b);
+  // fallback if group filter hides one group
+  const pAll=DATA.filter(d=>d.Group==='Patients').map(d=>d[metric]*sc).sort((a,b)=>a-b);
+  const vAll=DATA.filter(d=>d.Group==='Volunteers').map(d=>d[metric]*sc).sort((a,b)=>a-b);
+  const P=pVals.length?pVals:pAll;
+  const V=vVals.length?vVals:vAll;
+
+  function bxStats(v){const n=v.length,q1=v[Math.floor(n*0.25)],q3=v[Math.floor(n*0.75)],med=n%2===0?(v[n/2-1]+v[n/2])/2:v[Math.floor(n/2)],iqr=q3-q1,loFence=q1-1.5*iqr,hiFence=q3+1.5*iqr,whisLo=v.find(x=>x>=loFence)||v[0],whisHi=[...v].reverse().find(x=>x<=hiFence)||v[n-1],outliers=v.filter(x=>x<loFence||x>hiFence);return{q1,q3,med,min:v[0],max:v[n-1],whisLo,whisHi,outliers};}
+  const ps=bxStats(P),vs=bxStats(V);
+
+  const svg=document.getElementById('svg-boxplot');
+  const W=svg.parentElement.clientWidth||600,H=200,pad={l:60,r:20,t:30,b:40};
+  svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const allV=[...P,...V],dMin=Math.min(...allV),dMax=Math.max(...allV),range=dMax-dMin||1;
+  const yScale=v=>pad.t+(1-(v-dMin)/range)*(H-pad.t-pad.b);
+  const bxW=Math.min(80,(W-pad.l-pad.r)/3);
+  const cx1=pad.l+(W-pad.l-pad.r)*0.28,cx2=pad.l+(W-pad.l-pad.r)*0.72;
+
+  function drawBox(s,cx,col,label){
+    let h=`<line x1="${cx}" x2="${cx}" y1="${yScale(s.whisHi)}" y2="${yScale(s.q3)}" stroke="${col}" stroke-width="1.5" stroke-dasharray="3,2"/>`;
+    h+=`<line x1="${cx}" x2="${cx}" y1="${yScale(s.q1)}" y2="${yScale(s.whisLo)}" stroke="${col}" stroke-width="1.5" stroke-dasharray="3,2"/>`;
+    h+=`<line x1="${cx-bxW/2}" x2="${cx+bxW/2}" y1="${yScale(s.whisHi)}" y2="${yScale(s.whisHi)}" stroke="${col}" stroke-width="1.5"/>`;
+    h+=`<line x1="${cx-bxW/2}" x2="${cx+bxW/2}" y1="${yScale(s.whisLo)}" y2="${yScale(s.whisLo)}" stroke="${col}" stroke-width="1.5"/>`;
+    h+=`<rect x="${cx-bxW/2}" y="${yScale(s.q3)}" width="${bxW}" height="${yScale(s.q1)-yScale(s.q3)}" fill="${rgba(col,0.2)}" stroke="${col}" stroke-width="1.5" rx="3"/>`;
+    h+=`<line x1="${cx-bxW/2}" x2="${cx+bxW/2}" y1="${yScale(s.med)}" y2="${yScale(s.med)}" stroke="${col}" stroke-width="2.5"/>`;
+    s.outliers.forEach(o=>{h+=`<circle cx="${cx+(Math.random()*8-4)}" cy="${yScale(o)}" r="3" fill="none" stroke="${col}" stroke-width="1.2" opacity="0.7"/>`;});
+    h+=`<text x="${cx}" y="${H-8}" text-anchor="middle" font-family="Rajdhani,sans-serif" font-size="12" font-weight="700" fill="${col}">${label}</text>`;
+    // tooltip title
+    h+=`<text x="${cx}" y="${pad.t-8}" text-anchor="middle" font-family="Inter,sans-serif" font-size="9" fill="#64748b">Med:${s.med.toFixed(4)}</text>`;
+    return h;
+  }
+  // y-axis
+  let yAxis='';
+  const ticks=5;
+  for(let i=0;i<=ticks;i++){const v=dMin+(i/ticks)*range;const y=yScale(v);yAxis+=`<line x1="${pad.l-4}" x2="${pad.l}" y1="${y}" y2="${y}" stroke="#94a3b8" stroke-width="1"/>`;yAxis+=`<text x="${pad.l-6}" y="${y+4}" text-anchor="end" font-family="Inter,sans-serif" font-size="8" fill="#94a3b8">${v.toFixed(4)}</text>`;yAxis+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${y}" y2="${y}" stroke="rgba(200,210,230,0.3)" stroke-width="1"/>`;}
+  yAxis+=`<line x1="${pad.l}" x2="${pad.l}" y1="${pad.t}" y2="${H-pad.b}" stroke="#cbd5e1" stroke-width="1"/>`;
+
+  const label=metric+(sc===100?' (×100)':'');
+  svg.innerHTML=yAxis+drawBox(ps,cx1,pCol,'Pacijenti')+drawBox(vs,cx2,vCol,'Volonteri')+`<text x="${W/2}" y="${pad.t-18}" text-anchor="middle" font-family="Rajdhani,sans-serif" font-size="11" fill="#94a3b8">${label}</text>`;
+}
+
+// ── VIOLIN PLOT (SVG) ──────────────────────────────────────
+function buildViolin(metric){
+  const sc=SCALE[metric];
+  const [pCol,vCol]=MCOLORS[metric];
+  const pVals=filtered().filter(d=>d.Group==='Patients').map(d=>d[metric]*sc);
+  const vVals=filtered().filter(d=>d.Group==='Volunteers').map(d=>d[metric]*sc);
+  const pAll=DATA.filter(d=>d.Group==='Patients').map(d=>d[metric]*sc);
+  const vAll=DATA.filter(d=>d.Group==='Volunteers').map(d=>d[metric]*sc);
+  const P=pVals.length?pVals:pAll;
+  const V=vVals.length?vVals:vAll;
+
+  function kde(vals,bandwidth){
+    const mn=Math.min(...vals),mx=Math.max(...vals),pts=60;
+    return Array.from({length:pts},(_,i)=>{
+      const x=mn+(i/(pts-1))*(mx-mn);
+      const density=vals.reduce((s,v)=>s+Math.exp(-0.5*((x-v)/bandwidth)**2),0)/(vals.length*bandwidth*Math.sqrt(2*Math.PI));
+      return{x,d:density};
+    });
+  }
+  function bw(vals){const n=vals.length,s=Math.sqrt(vals.reduce((a,v)=>a+(v-(vals.reduce((x,y)=>x+y,0)/n))**2,0)/n);return 1.06*s*Math.pow(n,-0.2);}
+
+  const svg=document.getElementById('svg-violin');
+  const W=svg.parentElement.clientWidth||600,H=220,pad={l:60,r:20,t:30,b:40};
+  svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const allV=[...P,...V],dMin=Math.min(...allV),dMax=Math.max(...allV),range=dMax-dMin||1;
+  const yScale=v=>pad.t+(1-(v-dMin)/range)*(H-pad.t-pad.b);
+  const cx1=pad.l+(W-pad.l-pad.r)*0.28,cx2=pad.l+(W-pad.l-pad.r)*0.72;
+  const maxW=Math.min(70,(W-pad.l-pad.r)/3);
+
+  const pKde=kde(P,bw(P)),vKde=kde(V,bw(V));
+  const maxD=Math.max(...pKde.map(p=>p.d),...vKde.map(p=>p.d));
+  const dScale=d=>(d/maxD)*(maxW/2);
+
+  function violinPath(kdeArr,cx,col,label,vals){
+    const pts=kdeArr.map(p=>({x:cx+dScale(p.d),y:yScale(p.x)}));
+    const ptsMirror=[...kdeArr].reverse().map(p=>({x:cx-dScale(p.d),y:yScale(p.x)}));
+    const all=[...pts,...ptsMirror];
+    const d='M'+all.map(p=>`${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('L')+'Z';
+    // median & quartiles
+    const sorted=[...vals].sort((a,b)=>a-b),n=sorted.length;
+    const med=n%2===0?(sorted[n/2-1]+sorted[n/2])/2:sorted[Math.floor(n/2)];
+    const q1=sorted[Math.floor(n*0.25)],q3=sorted[Math.floor(n*0.75)];
+    let h=`<path d="${d}" fill="${rgba(col,0.22)}" stroke="${col}" stroke-width="1.5"/>`;
+    h+=`<line x1="${cx-maxW/3}" x2="${cx+maxW/3}" y1="${yScale(q1)}" y2="${yScale(q1)}" stroke="${col}" stroke-width="1" opacity="0.7"/>`;
+    h+=`<line x1="${cx-maxW/3}" x2="${cx+maxW/3}" y1="${yScale(q3)}" y2="${yScale(q3)}" stroke="${col}" stroke-width="1" opacity="0.7"/>`;
+    h+=`<line x1="${cx-maxW/2.2}" x2="${cx+maxW/2.2}" y1="${yScale(med)}" y2="${yScale(med)}" stroke="${col}" stroke-width="2.5"/>`;
+    h+=`<circle cx="${cx}" cy="${yScale(med)}" r="3.5" fill="${col}"/>`;
+    h+=`<text x="${cx}" y="${H-8}" text-anchor="middle" font-family="Rajdhani,sans-serif" font-size="12" font-weight="700" fill="${col}">${label}</text>`;
+    h+=`<text x="${cx}" y="${pad.t-8}" text-anchor="middle" font-family="Inter,sans-serif" font-size="9" fill="#64748b">Med:${med.toFixed(4)}</text>`;
+    return h;
+  }
+  let yAxis='';
+  for(let i=0;i<=5;i++){const v=dMin+(i/5)*range;const y=yScale(v);yAxis+=`<line x1="${pad.l-4}" x2="${pad.l}" y1="${y}" y2="${y}" stroke="#94a3b8" stroke-width="1"/>`;yAxis+=`<text x="${pad.l-6}" y="${y+4}" text-anchor="end" font-family="Inter,sans-serif" font-size="8" fill="#94a3b8">${v.toFixed(4)}</text>`;yAxis+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${y}" y2="${y}" stroke="rgba(200,210,230,0.3)" stroke-width="1"/>`;}
+  yAxis+=`<line x1="${pad.l}" x2="${pad.l}" y1="${pad.t}" y2="${H-pad.b}" stroke="#cbd5e1" stroke-width="1"/>`;
+  const label=metric+(sc===100?' (×100)':'');
+  svg.innerHTML=yAxis+violinPath(pKde,cx1,pCol,'Pacijenti',P)+violinPath(vKde,cx2,vCol,'Volonteri',V)+`<text x="${W/2}" y="${pad.t-18}" text-anchor="middle" font-family="Rajdhani,sans-serif" font-size="11" fill="#94a3b8">${label}</text>`;
+}
+
+// ── CORRELATION ────────────────────────────────────────────
+function buildCorr(){
+  const m=METRICS;
+  const matrix=m.map(a=>m.map(b=>corr(DATA.map(d=>d[a]),DATA.map(d=>d[b]))));
+  let html=`<div class="corr-matrix"><div></div>`;
+  m.forEach(metric=>html+=`<div class="corr-header" style="color:${MACENT[metric]}">${metric}</div>`);
+  m.forEach((rm,i)=>{
+    html+=`<div class="corr-row-label" style="color:${MACENT[rm]}">${rm}</div>`;
+    m.forEach((_,j)=>{const v=matrix[i][j],a=Math.abs(v);const bg=v>0?`rgba(16,185,129,${0.08+a*0.65})`:`rgba(244,63,94,${0.08+a*0.65})`;const tc=a>0.5?'#fff':'#64748b';html+=`<div class="corr-cell" style="background:${bg};color:${tc}">${v.toFixed(3)}</div>`;});
+  });
+  html+=`</div><p style="text-align:center;font-size:0.72rem;color:#94a3b8;margin-top:12px;font-family:Inter">
+    <span style="display:inline-block;width:10px;height:10px;background:rgba(16,185,129,0.6);border-radius:2px;vertical-align:middle;margin-right:4px"></span>Pozitivna &nbsp;
+    <span style="display:inline-block;width:10px;height:10px;background:rgba(244,63,94,0.6);border-radius:2px;vertical-align:middle;margin-right:4px"></span>Negativna
+  </p>`;
+  document.getElementById('corr-container').innerHTML=html;
+}
+
+// ── TABLE ──────────────────────────────────────────────────
+function buildTable(){
+  document.getElementById('main-tbody').innerHTML=DATA.map(d=>`<tr><td style="font-weight:600">${d.Subject}</td><td><span class="badge ${d.Group==='Patients'?'bp':'bv'}">${d.Group==='Patients'?'Pacijent':'Volonter'}</span></td><td class="fa-v">${d.FA.toFixed(9)}</td><td class="md-v">${d.MD.toFixed(9)}</td><td class="ad-v">${d.AD.toFixed(9)}</td><td class="rd-v">${d.RD.toFixed(9)}</td></tr>`).join('');
+  const clsMap={FA:'fa-v',MD:'md-v',AD:'ad-v',RD:'rd-v'};
+  document.getElementById('stats-tbody').innerHTML=METRICS.map(m=>{const s=calcStats(DATA,m);return`<tr><td class="${clsMap[m]}" style="font-family:Rajdhani;font-size:1rem;font-weight:700;letter-spacing:0.06em">${m}</td><td>${s.mean.toFixed(9)}</td><td>${s.std.toFixed(9)}</td><td>${s.median.toFixed(9)}</td><td>${s.min.toFixed(9)}</td><td>${s.max.toFixed(9)}</td></tr>`;}).join('');
+}
+
+// ── INIT ───────────────────────────────────────────────────
+window.addEventListener('load',()=>{
+  METRICS.forEach(m=>buildIndiv(m,'scatter'));
+  buildPropChart('doughnut');
+  buildMeanChart('bar');buildStdChart('bar');buildMinMaxChart('bar');
+  buildHistogram('FA');
+  buildBoxplot('FA');buildViolin('FA');
+  buildCorr();buildTable();
+});
+
+// Rebuild SVG charts on resize
+window.addEventListener('resize',()=>{
+  buildBoxplot(document.getElementById('sel-boxmetric').value);
+  buildViolin(document.getElementById('sel-violinmetric').value);
+});
+</script>
+</body>
+</html>
